@@ -1,71 +1,90 @@
 import random
+import sys
 import time
 
-
-def generate(n, lo, hi):
-    return [random.randint(lo, hi) for _ in range(n)]
-
-
-def insertion(a):
-    for i in range(1, len(a)):
-        key = a[i]
-        j = i - 1
-        while j >= 0 and a[j] > key:
-            a[j + 1] = a[j]
-            j -= 1
-        a[j + 1] = key
-    return a
+# Збільшуємо ліміт рекурсії для безпечної обробки великих масивів
+sys.setrecursionlimit(200_000)
 
 
-def quick(a):
-    if len(a) <= 16:
-        return insertion(a)
-
-    first = a[0]
-    middle = a[len(a) // 2]
-    last = a[-1]
-    pivot = sorted((first, middle, last))[1]
-
-    less = [x for x in a if x < pivot]
-    equal = [x for x in a if x == pivot]
-    greater = [x for x in a if x > pivot]
-
-    return quick(less) + equal + quick(greater)
+def quick_sort(arr: list, ascending: bool = True) -> list:
+  arr_copy = arr.copy()  # Створюємо копію, щоб не змінювати оригінал
+  _quick_sort_recursive(arr_copy, 0, len(arr_copy) - 1, ascending)
+  return arr_copy
 
 
-def quick_sort(a, asc=True):
-    a[:] = quick(a)
-    if not asc:
-        a.reverse()
-    return a
+def _quick_sort_recursive(arr: list, low: int, high: int, ascending: bool):
+  """Рекурсивна функція сортування."""
+  if low < high:
+    # Отримуємо індекс опорного елемента (півоти) після партиціонування
+    pi = _partition(arr, low, high, ascending)
+
+    # Рекурсивно сортуємо ліву та праву частини
+    _quick_sort_recursive(arr, low, pi - 1, ascending)
+    _quick_sort_recursive(arr, pi + 1, high, ascending)
 
 
-def is_sorted(a, asc=True):
-    for i in range(len(a) - 1):
-        if asc and a[i] > a[i + 1]:
-            return False
-        if not asc and a[i] < a[i + 1]:
-            return False
-    return True
+def _partition(arr: list, low: int, high: int, ascending: bool) -> int:
+  """Партиціонування масиву in-place (на місці)."""
+  # Оптимізація: випадковий вибір півоти та обмін з останнім елементом
+  pivot_idx = random.randint(low, high)
+  arr[pivot_idx], arr[high] = arr[high], arr[pivot_idx]
+
+  pivot = arr[high]
+  i = low - 1
+
+  for j in range(low, high):
+    # Перевірка умови залежно від напрямку (за зростанням чи спаданням)
+    condition = (arr[j] <= pivot) if ascending else (arr[j] >= pivot)
+
+    if condition:
+      i += 1
+      arr[i], arr[j] = arr[j], arr[i]
+
+  # Ставимо півоту на її підсумкову позицію
+  arr[i + 1], arr[high] = arr[high], arr[i + 1]
+  return i + 1
+
+
+def is_sorted(arr: list, ascending: bool = True) -> bool:
+  """Перевіряє, чи масив правильно відсортований."""
+  for i in range(len(arr) - 1):
+    if ascending:
+      if arr[i] > arr[i + 1]:
+        return False
+    else:
+      if arr[i] < arr[i + 1]:
+        return False
+  return True
+
+
+# --- Блок тестування та вимірювання швидкодії ---
+def run_tests():
+  sizes = [1_000, 10_000, 100_000]
+
+  print(
+      f"{'Розмір масиву':<15} | {'Напрямок':<15} | {'Час (мс)':<12} |"
+      f" {'Перевірка is_sorted'}"
+  )
+  print("-" * 65)
+
+  for size in sizes:
+    data = [random.uniform(-10000.0, 10000.0) for _ in range(size)]
+
+    for ascending in [True, False]:
+      direction_str = "Зростання" if ascending else "Спадання"
+
+      start = time.perf_counter()
+      sorted_data = quick_sort(data, ascending=ascending)
+      end = time.perf_counter()
+
+      elapsed_ms = (end - start) * 1000.0
+      check_passed = is_sorted(sorted_data, ascending=ascending)
+
+      print(
+          f"{size:<15,} | {direction_str:<15} | {elapsed_ms:<12.2f} |"
+          f" {check_passed}"
+      )
 
 
 if __name__ == "__main__":
-    demo = generate(10, -20, 50)
-    print("Масив:     ", demo)
-    print("Зростання: ", quick_sort(demo.copy(), True))
-    print("Спадання:  ", quick_sort(demo.copy(), False))
-
-    for n in (1_000, 10_000, 100_000):
-        base = generate(n, -10**6, 10**6)
-        print(f"\nn = {n:,}")
-
-        for asc in (True, False):
-            a = base.copy()
-
-            start = time.perf_counter()
-            quick_sort(a, asc)
-            elapsed = time.perf_counter() - start
-
-            direction = "за зростанням" if asc else "за спаданням"
-            result = is_sorted(a, asc)
-            print(f"  {direction}: {elapsed:.4f} c, впорядкований: {result}")
+  run_tests()
